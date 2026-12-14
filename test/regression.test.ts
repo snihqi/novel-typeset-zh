@@ -56,7 +56,7 @@ describe('0.8.6 回归：不换行空格与零宽字符', () => {
 
   it('开头的 BOM 不影响章节标题识别', () => {
     const out = restoreManuscript('﻿第001章 开始\n正文。');
-    assert.equal(out, '　　第1章 开始\n　　正文。\n');
+    assert.equal(out, '　　第001章 开始\n　　正文。\n');
   });
 
   it('零宽空格直接删掉', () => {

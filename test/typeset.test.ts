@@ -46,8 +46,18 @@ describe('排版助手：章节与断行', () => {
   });
 
   it('章节标题规范化', () => {
-    assert.equal(normalizeChapterTitles('正文 第001章 开始'), '第1章 开始');
+    assert.equal(normalizeChapterTitles('正文 第001章 开始'), '第001章 开始');
     assert.equal(normalizeChapterTitles('（12）风起'), '第12章 风起');
+  });
+
+  it('章节编号的前导零原样保留，不替作者改编号', () => {
+    assert.equal(normalizeChapterTitles('正文 第01章 开始'), '第01章 开始');
+    assert.equal(normalizeChapterTitles('第０１章 开始'), '第01章 开始');
+    assert.equal(formatParagraphs('第01章 开始\n　　正文。'), '　　第01章 开始\n\n　　正文。\n');
+    assert.equal(restoreManuscript('第001章 开始\n　　正文。'), '　　第001章 开始\n　　正文。\n');
+    // 论坛模式全角化后仍是 ０１，不会被吃掉零
+    const out = formatSegmented('第01章 开始\n　　正文。', { includeHeader: false });
+    assert.ok(out.split('\n')[0].includes('第０１章'), `论坛标题编号被改了：${out}`);
   });
 
   it('按字数断行且不把标点甩到下一行行首', () => {
@@ -175,7 +185,7 @@ describe('P站模式：缩进 + 空行 + 直角引号', () => {
   it('章节标题跟正文一样缩进两格；分隔符也缩进，但写法不改', () => {
     const out = formatParagraphs('第001章 风起\n　　第一段。\n※　※　※\n　　第二段。');
     const lines = out.trimEnd().split('\n');
-    assert.equal(lines[0], '　　第1章 风起', '标题也要缩进');
+    assert.equal(lines[0], '　　第001章 风起', '标题也要缩进，编号原样保留');
     assert.equal(lines[1], '');
     assert.equal(lines[2], '　　第一段。');
     assert.equal(lines[4], '　　※　※　※', '分隔符缩进两格，写法保持原样');

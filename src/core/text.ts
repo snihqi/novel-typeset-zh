@@ -331,7 +331,11 @@ function fullWidthDigitsToHalf(text: string): string {
   return text.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
-/** 章节标题规范化：第001章 → 第1章；`（12）标题` → `第12章 标题` */
+/**
+ * 章节标题规范化：统一成 `第N章 标题` 的写法（去掉多余空格、全角数字转半角），
+ * `（12）标题` → `第12章 标题`。
+ * 编号原样保留：`第001章` 还是 `第001章`，前导零是作者自己的写法，不能替作者改。
+ */
 export function normalizeChapterTitles(text: string): string {
   return text
     .split('\n')
@@ -346,7 +350,7 @@ export function normalizeChapterTitles(text: string): string {
       if (!matched) {
         return line;
       }
-      const number = fullWidthDigitsToHalf(matched[1]).replace(/^0+(?=\d)/, '');
+      const number = fullWidthDigitsToHalf(matched[1]);
       const title = matched[3]?.trim() ?? '';
       return `第${number}${matched[2]}${title ? ` ${title}` : ''}`;
     })
