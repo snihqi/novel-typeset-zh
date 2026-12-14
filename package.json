@@ -1,0 +1,171 @@
+{
+  "name": "novel-typeset",
+  "displayName": "小说排版（整理 · 发布格式）",
+  "description": "在 VS Code 里一键整理小说稿：论坛模式（每行 35 字 + 居中标题与分隔符 + 标头）、P站模式（一段一行、缩进两格、段间空行）、普通模式（回到手稿）。三种模式都吃任意格式的稿子，先还原成段落再输出。",
+  "version": "0.8.6",
+  "publisher": "yxl",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/snihqi/novel-typeset-zh.git"
+  },
+  "bugs": {
+    "url": "https://github.com/snihqi/novel-typeset-zh/issues"
+  },
+  "homepage": "https://github.com/snihqi/novel-typeset-zh#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "小说",
+    "排版",
+    "网文",
+    "格式化",
+    "typeset"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "novelTypeset",
+          "title": "小说排版",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "novelTypeset": [
+        {
+          "id": "novelTypeset.sidebar",
+          "type": "webview",
+          "name": "排版",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "novelTypeset.openPanel",
+        "title": "小说排版: 打开排版面板"
+      },
+      {
+        "command": "novelTypeset.typesetFile",
+        "title": "小说排版: 论坛模式"
+      },
+      {
+        "command": "novelTypeset.typesetParagraphs",
+        "title": "小说排版: P站模式"
+      },
+      {
+        "command": "novelTypeset.unformatFile",
+        "title": "小说排版: 普通模式"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "novelTypeset.openPanel",
+          "group": "navigation@9",
+          "when": "editorLangId == plaintext || editorLangId == markdown"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "novelTypeset.typesetFile",
+          "group": "navigation@9",
+          "when": "resourceExtname == .txt || resourceExtname == .md"
+        },
+        {
+          "command": "novelTypeset.typesetParagraphs",
+          "group": "navigation@10",
+          "when": "resourceExtname == .txt || resourceExtname == .md"
+        },
+        {
+          "command": "novelTypeset.unformatFile",
+          "group": "navigation@11",
+          "when": "resourceExtname == .txt || resourceExtname == .md"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "novelTypeset.openPanel",
+        "key": "cmd+alt+t",
+        "mac": "cmd+alt+t",
+        "win": "ctrl+alt+t",
+        "linux": "ctrl+alt+t"
+      }
+    ],
+    "configuration": {
+      "title": "小说排版",
+      "properties": {
+        "novelTypeset.includeHeader": {
+          "type": "boolean",
+          "default": true,
+          "description": "论坛模式：是否输出「作者 / 发表于 / 是否首发 / 字数」标头"
+        },
+        "novelTypeset.firstIssue": {
+          "type": "boolean",
+          "default": true,
+          "description": "论坛模式：标头里的「是否首发」"
+        },
+        "novelTypeset.author": {
+          "type": "string",
+          "default": "",
+          "description": "论坛模式：标头里的作者"
+        },
+        "novelTypeset.site": {
+          "type": "string",
+          "default": "",
+          "description": "论坛模式：标头里的首发站点"
+        },
+        "novelTypeset.aiAssisted": {
+          "type": "boolean",
+          "default": false,
+          "description": "论坛模式：标头里的「是否AI辅助参与」。开启后按下面的比例输出「参与比例」"
+        },
+        "novelTypeset.aiRatio": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "论坛模式：AI 参与比例（%，1-100），仅在「是否AI辅助参与」为是时写入标头"
+        },
+        "novelTypeset.ending": {
+          "type": "string",
+          "default": "none",
+          "enum": [
+            "none",
+            "pending",
+            "complete"
+          ],
+          "enumDescriptions": [
+            "无",
+            "结尾补一行（待续）",
+            "结尾补一行【全文完】"
+          ],
+          "description": "论坛模式：自动在正文末尾补结尾标记（计入字数）",
+          "markdownDescription": "论坛模式：自动在正文末尾补结尾标记（计入字数）。选「待续」→ 末尾补（待续）；选「完结」→ 末尾补【全文完】。P站模式与普通模式不受此设置影响"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc --noEmit && node esbuild.js",
+    "build": "tsc --noEmit && node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "test": "node --import tsx --test test/**/*.test.ts",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "~1.85.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0"
+  }
+}

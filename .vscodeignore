@@ -1,0 +1,10 @@
+src/**
+test/**
+node_modules/**
+out/**
+.gitignore
+tsconfig.json
+esbuild.js
+*.vsix
+*.tar.gz
+.DS_Store
