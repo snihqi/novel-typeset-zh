@@ -5,6 +5,15 @@
 **任何来路的文本都能吃**：手打两格缩进的手稿、别的工具排过的分段稿、粘来的半角标点乱稿、
 段间空一行或不空行的稿子——进来先统一还原成段落，再按目标样式输出。
 
+## 安装
+
+从 [Releases](https://github.com/snihqi/novel-typeset-zh/releases) 下载最新的 `novel-typeset-x.y.z.vsix`，
+在 VS Code 的扩展面板右上角「…」→「从 VSIX 安装…」，或者命令行：
+
+```bash
+code --install-extension novel-typeset-0.8.6.vsix
+```
+
 ## 三种模式
 
 | 模式 | 输出 | 用途 |
@@ -156,6 +165,6 @@
 ```bash
 npm install
 npm run build
-npm test          # 73 个测试（含 60 例随机脏稿压力测试）（排版逻辑 + 界面接线）
+npm test          # 108 个测试（含固定种子随机稿压力测试）（排版逻辑 + 界面接线）
 npx @vscode/vsce package --no-dependencies
 ```
