@@ -14,6 +14,14 @@ export const ENDING_OPTIONS: DropdownOption[] = [
   { value: 'complete', label: '完结' },
 ];
 
+/** 「对齐」下拉的选项：论坛模式手动指定原稿某行的对齐方式 */
+export const ALIGN_OPTIONS: DropdownOption[] = [
+  { value: 'auto', label: '自动' },
+  { value: 'left', label: '靠左' },
+  { value: 'center', label: '居中' },
+  { value: 'right', label: '靠右' },
+];
+
 export interface DropdownHandle {
   setValue(value: string): void;
   readonly value: string;
@@ -37,7 +45,7 @@ export function mountDropdown(
   list.setAttribute('role', 'listbox');
 
   const labelOf = (value: string) =>
-    options.find((option) => option.value === value)?.label ?? options[0]?.label ?? '';
+    options.find((option) => option.value === value)?.label ?? '';
 
   const renderButton = () => {
     button.textContent = labelOf(current);

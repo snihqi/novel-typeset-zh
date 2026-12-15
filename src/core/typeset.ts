@@ -23,17 +23,19 @@ import {
   CHARS_PER_LINE,
   INDENT,
   SEPARATOR,
+  applyCjkAlnumSpacing,
   centerLine,
   formatChapterTitle,
   isWholeEnglishParagraph,
   largeSeparator,
   normalizeEndingMark,
+  rightLine,
   segmentEnglishParagraph,
   segmentParagraph,
   toFullWidthAll,
   stripHeaderLines,
 } from './text';
-import { normalizeBlocks } from './blocks';
+import { normalizeBlocks, type Block, type LineAlign } from './blocks';
 
 export * from './text';
 export * from './blocks';
@@ -64,6 +66,11 @@ export interface TypesetOptions {
   date?: string;
   /** 引号风格：论坛/段落默认 corner（「」），普通模式默认 curly（“”） */
   quoteStyle?: 'curly' | 'corner';
+  /**
+   * 原稿每一行的手动对齐（只在论坛模式生效）：下标对应原稿第几行（按 \n 切），
+   * 'auto' 或不传 = 按现有规则自动识别；'left' 强制当正文行；'center' / 'right' 强制居中 / 靠右
+   */
+  lineAlignments?: readonly LineAlign[];
 }
 
 
@@ -98,12 +105,35 @@ export function todayStamp(date = new Date()): string {
  * 分隔符也不改写、不统一写法，只按正文一样缩进两格。
  */
 export function formatParagraphs(text: string, options: TypesetOptions = {}): string {
-  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'corner');
+  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'corner', 'paragraphs');
   if (blocks.length === 0) {
     return '';
   }
-  const parts = blocks.map((block) => INDENT + block.text);
+  const parts = blocks.map((block) => {
+    // 分隔符原样保留；正文与标题按中文排版惯例在中英文、中文与数字之间加空格
+    const spaced =
+      block.kind === 'separator' || block.kind === 'separator-large'
+        ? block.text
+        : applyCjkAlnumSpacing(block.text);
+    return INDENT + spaced;
+  });
   return parts.join('\n\n') + '\n';
+}
+
+/** 手动指定对齐时，块的内容写法：标题、分隔符、收尾语各按论坛既有规则转换，正文全角化 */
+function alignedBlockText(block: Block, charsPerLine: number): string {
+  switch (block.kind) {
+    case 'title':
+      return formatChapterTitle(toFullWidthAll(block.text));
+    case 'separator':
+      return SEPARATOR;
+    case 'separator-large':
+      return largeSeparator(charsPerLine);
+    case 'ending':
+      return normalizeEndingMark(block.text);
+    default:
+      return toFullWidthAll(block.text);
+  }
 }
 
 /**
@@ -116,12 +146,24 @@ export function formatParagraphs(text: string, options: TypesetOptions = {}): st
 export function formatSegmented(text: string, options: TypesetOptions = {}): string {
   // 每行 35 字是论坛模式的固定规格，不做配置项
   const charsPerLine = CHARS_PER_LINE;
-  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'corner');
+  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'corner', 'segmented', options.lineAlignments);
 
   const parts: { gap: number; text: string }[] = [];
   for (const block of blocks) {
     let rendered: string;
-    if (block.kind === 'separator-large') {
+    if (block.align === 'left' && block.kind !== 'separator-large') {
+      // 手动标了「靠左」：不管自动识别成什么，都按正文行排（两格缩进、35 字折行）
+      rendered = isWholeEnglishParagraph(block.text)
+        ? segmentEnglishParagraph(block.text, charsPerLine, INDENT).join('\n')
+        : segmentParagraph(toFullWidthAll(block.text), charsPerLine, INDENT).join('\n');
+    } else if (block.align === 'center' || block.align === 'right') {
+      // 手动标了「居中 / 靠右」：内容写法照旧（标题、分隔符、收尾语各自的规则不变），只改位置
+      const content = alignedBlockText(block, charsPerLine);
+      const placed = segmentParagraph(content, charsPerLine).map((line) =>
+        block.align === 'center' ? centerLine(line, charsPerLine) : rightLine(line, charsPerLine)
+      );
+      rendered = placed.join('\n');
+    } else if (block.kind === 'separator-large') {
       // 作者的引言、后记这类非正文：用 35 个全角星号顶格隔开
       rendered = largeSeparator(charsPerLine);
     } else if (block.kind === 'separator') {
@@ -188,7 +230,7 @@ export function formatSegmented(text: string, options: TypesetOptions = {}): str
  * 分隔符只缩进，不改写法。
  */
 export function restoreManuscript(text: string, options: TypesetOptions = {}): string {
-  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'curly');
+  const blocks = normalizeBlocks(text, options.quoteStyle ?? 'curly', 'manuscript');
   if (blocks.length === 0) {
     return '';
   }

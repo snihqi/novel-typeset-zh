@@ -7,6 +7,7 @@ import {
   splitBlocks,
   countBody,
   centerLine,
+  rightLine,
   displayWidth,
   formatChapterTitle,
   isChapterTitle,
@@ -554,8 +555,15 @@ describe('论坛稿转回普通 / P站：全角残留', () => {
     for (const out of [restoreManuscript(forum), formatParagraphs(forum)]) {
       assert.ok(!/[Ａ-Ｚａ-ｚ０-９]/.test(out), `残留全角字母数字：${out}`);
       assert.ok(!out.includes('　　Hello'), out);
-      assert.ok(out.includes('他叫 Hello，今年 2026 岁，用（A B C，123）编号。'), out);
+      // 普通模式不留中英文之间的装饰空格；P站模式补回空格
+      assert.ok(out.includes('他叫Hello，今年2026岁，用（A B C，123）编号。')
+        || out.includes('他叫 Hello，今年 2026 岁，用（A B C，123）编号。'), out);
     }
+    // 普通模式与论坛模式清掉手打的 CJK↔字母数字空格，P站模式保留并补齐
+    const plain = restoreManuscript(forum);
+    assert.ok(plain.includes('他叫Hello，今年2026岁，用（A B C，123）编号。'), plain);
+    const par = formatParagraphs(forum);
+    assert.ok(par.includes('他叫 Hello，今年 2026 岁，用（A B C，123）编号。'), par);
   });
 
   it('整段英文折行后、转回来单词不粘连', () => {
@@ -646,5 +654,177 @@ describe('标头（与参考实现一致）', () => {
   it('是否首发为否时输出「否」', () => {
     const out = formatSegmented('正文', { firstIssue: false, date: '2026/12/10' });
     assert.ok(out.includes('是否首发：否'));
+  });
+});
+
+describe('P站模式：中文与英文、数字之间加空格', () => {
+  // 去掉段首缩进，正文块之间用空行分隔，方便逐字比对
+  const body = (input: string): string => formatParagraphs(input)
+    .trimEnd()
+    .split('\n\n')
+    .map((block) => block.split('\n').map((l) => l.replace(/^　　/, '')).join('\n'))
+    .join('\n\n');
+
+  it('中文与英文、数字、百分号之间加一个半角空格', () => {
+    assert.equal(
+      body('他拿出iPhone 15，花了5000元买了个3D眼镜，续航提升15%。'),
+      '他拿出 iPhone 15，花了 5000 元买了个 3D 眼镜，续航提升 15%。',
+    );
+    assert.equal(body('A股大涨，step1完成。'), 'A 股大涨，step1 完成。');
+  });
+
+  it('日期里的数字与年月日分开', () => {
+    assert.equal(body('2026年12月15日那天我买了iPhone。'), '2026 年 12 月 15 日那天我买了 iPhone。');
+  });
+
+  it('数字与单位、字母与字母之间不拆：10Gbps / 5G / 3D / 15% / 233°', () => {
+    assert.equal(
+      body('网速10Gbps，用5G，拍了3D照片，温度233°，电量15%。'),
+      '网速 10Gbps，用 5G，拍了 3D 照片，温度 233°，电量 15%。',
+    );
+    assert.equal(body('他说iPhone 15 pro很好用。'), '他说 iPhone 15 pro 很好用。');
+  });
+
+  it('全角标点、引号、括号旁边不加空格', () => {
+    assert.equal(body('他喊「hello」然后说（iPhone）不错。'), '他喊「hello」然后说（iPhone）不错。');
+    assert.equal(body('你好，world。'), '你好，world。');
+    assert.equal(toFullWidthPunctuation('你好,世界!'), '你好，世界！');
+  });
+
+  it('章节编号不拆：第01章 还是 第01章', () => {
+    assert.equal(body('第01章iPhone丢了\n第01章 风起\n第００１章 风起\n第二回 相遇'), [
+      '第01章 iPhone 丢了',
+      '第01章 风起',
+      '第001章 风起',
+      '第二回 相遇',
+    ].join('\n\n'));
+    assert.ok(restoreManuscript('第01章 风起\n正文。').includes('第01章 风起'));
+    assert.ok(formatSegmented('第01章 风起\n正文。', { includeHeader: false }).includes('第０１章'));
+  });
+
+  it('已经有空格不重复加；后面再排一次不变（幂等）', () => {
+    const raw = '他拿出iPhone 15，花了 5000 元。';
+    assert.equal(body(raw), '他拿出 iPhone 15，花了 5000 元。');
+    const once = formatParagraphs(raw);
+    assert.equal(formatParagraphs(once), once);
+  });
+
+  it('普通模式不加这些空格，只在转回来时清掉 P站留下的空格', () => {
+    const raw = '他拿出iPhone 15，花了5000元。';
+    assert.equal(restoreManuscript(raw), '　　他拿出iPhone 15，花了5000元。\n');
+    assert.equal(restoreManuscript('他叫 Hello，今年 2026 岁，用 iPhone。'), '　　他叫Hello，今年2026岁，用iPhone。\n');
+    assert.equal(restoreManuscript('他说 10 Gbps 和 3D。'), '　　他说10 Gbps和3D。\n');
+    // 英文内部、标点两侧的空格不受影响
+    assert.equal(restoreManuscript('He said hello to her, then left.'), '　　He said hello to her, then left.\n');
+  });
+
+  it('论坛 / 普通 → P站 → 论坛 / 普通：不把空格带出去', () => {
+    const raw = '第01章 风起\n他拿出iPhone 15，花了5000元买了个3D眼镜，续航提升15%。\n2026年12月15日，他喊「hello」走了。';
+    const forum = formatSegmented(raw, { includeHeader: false });
+    const par = formatParagraphs(raw);
+    // 论坛 → P站 → 论坛：结果还是原来那份论坛稿
+    assert.equal(formatSegmented(par, { includeHeader: false }), forum);
+    assert.ok(!forum.includes('iPhone 15'), '论坛模式全角化后不会带出半角空格');
+    // 普通 → P站 → 普通：和没经过 P站一样
+    assert.equal(restoreManuscript(par), restoreManuscript(raw));
+    assert.equal(formatParagraphs(restoreManuscript(par)), par);
+    // 论坛 → P站 → 普通：和论坛 → 普通一样，不多出空格
+    assert.equal(restoreManuscript(formatParagraphs(forum)), restoreManuscript(forum));
+    // 已经是 P站稿：再排一次不变
+    assert.equal(formatParagraphs(par), par);
+  });
+});
+
+
+describe('论坛模式：手动对齐（居中 / 靠右 / 靠左）', () => {
+  const alignOf = (raw: string, marks: Record<number, 'auto' | 'left' | 'center' | 'right'>) =>
+    formatSegmented(raw, {
+      includeHeader: false,
+      lineAlignments: raw.split('\n').map((_, i) => marks[i] ?? 'auto'),
+    });
+  const lineWith = (out: string, needle: string): string => {
+    const line = out.split('\n').find((item) => item.includes(needle));
+    assert.ok(line !== undefined, `找不到含「${needle}」的行：${out}`);
+    return line;
+  };
+
+  it('不规则标题手动居中：序章、一、雨夜、5月20日、楔子', () => {
+    const raw = [
+      '序章',
+      '　　他走进屋子。',
+      '一、雨夜',
+      '　　正文。',
+      '5月20日',
+      '　　正文二。',
+      '楔子',
+      '　　正文三。',
+    ].join('\n');
+    const out = alignOf(raw, { 0: 'center', 2: 'center', 4: 'center', 6: 'center' });
+    assert.equal(lineWith(out, '序章'), centerLine('序章', 35));
+    assert.equal(lineWith(out, '一、雨夜'), centerLine('一、雨夜', 35));
+    assert.equal(lineWith(out, '５月２０日'), centerLine('５月２０日', 35));
+    assert.equal(lineWith(out, '楔子'), centerLine('楔子', 35));
+    // 居中的行单独成块，不会把下一段并进来
+    assert.ok(out.includes('\n　　他走进屋子。\n'), out);
+    assert.ok(out.includes('\n　　正文。\n'), out);
+  });
+
+  it('署名、日期靠右：左补空白到 35 字行尾', () => {
+    const out = alignOf('　　正文。\n2026年12月15日', { 1: 'right' });
+    assert.equal(lineWith(out, '２０２６年'), rightLine('２０２６年１２月１５日', 35));
+    assert.ok(out.split('\n').includes('　　正文。'), '上一段不受影响');
+  });
+
+  it('已识别的章节标题手动靠左：取消居中，当正文行缩进两格', () => {
+    const out = alignOf('第01章 风起\n　　正文。', { 0: 'left' });
+    assert.equal(lineWith(out, '第０１章'), '　　第０１章　风起');
+  });
+
+  it('已识别的章节标题手动靠右：写法照旧，只换位置', () => {
+    const out = alignOf('第01章 风起\n　　正文。', { 0: 'right' });
+    assert.equal(lineWith(out, '第０１章'), rightLine('第０１章　风起', 35));
+  });
+
+  it('对齐标记按原稿行号对应：题头行不影响行号', () => {
+    const raw = [
+      '作者：某某',
+      '2026/12/10发表于：某站',
+      '是否首发：是',
+      '是否AI辅助参与：否',
+      '字数：12 字',
+      '',
+      '序章',
+      '　　正文。',
+    ].join('\n');
+    const out = alignOf(raw, { 6: 'center' });
+    assert.equal(lineWith(out, '序章'), centerLine('序章', 35));
+    const wrong = alignOf(raw, { 5: 'center' });
+    assert.equal(lineWith(wrong, '序章'), '　　序章', '标在空行上不生效');
+  });
+
+  it('正文段落里某一行标居中会单独成行，不被并进上一段', () => {
+    const out = alignOf('　　第一段。\n这一行想居中\n　　第二段。', { 1: 'center' });
+    assert.equal(lineWith(out, '这一行想居中'), centerLine('这一行想居中', 35));
+    const lines = out.trimEnd().split('\n').filter((line) => line !== '');
+    assert.deepEqual(lines, ['　　第一段。', centerLine('这一行想居中', 35), '　　第二段。']);
+  });
+
+  it('居中的正文行也按论坛规则全角化，长行折行后逐行居中', () => {
+    const long = '一'.repeat(40) + '。';
+    const out = alignOf(long, { 0: 'center' });
+    const lines = out.trimEnd().split('\n');
+    assert.equal(lines.length, 2);
+    for (const line of lines) {
+      assert.ok(displayWidth(line) <= 70, `每行不超过 35 全角字：${line}`);
+      assert.ok(displayWidth(line) === 70 || line.startsWith('　'), `折满的一行或居中左补空格：${line}`);
+    }
+    assert.equal(lines.join('').replace(/[　 ]/g, ''), long, '折行不丢字');
+  });
+
+  it('P站模式与普通模式忽略手动对齐', () => {
+    const raw = '序章\n　　正文。\n2026年12月15日';
+    const marks = ['center', 'auto', 'right'] as const;
+    assert.equal(formatParagraphs(raw, { lineAlignments: marks }), formatParagraphs(raw));
+    assert.equal(restoreManuscript(raw, { lineAlignments: marks }), restoreManuscript(raw));
   });
 });

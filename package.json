@@ -2,7 +2,7 @@
   "name": "novel-typeset",
   "displayName": "小说排版（整理 · 发布格式）",
   "description": "在 VS Code 里一键整理小说稿：论坛模式（每行 35 字 + 居中标题与分隔符 + 标头）、P站模式（一段一行、缩进两格、段间空行）、普通模式（回到手稿）。三种模式都吃任意格式的稿子，先还原成段落再输出。",
-  "version": "0.8.7",
+  "version": "0.9.0",
   "publisher": "yxl",
   "license": "MIT",
   "repository": {

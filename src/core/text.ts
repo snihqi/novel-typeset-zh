@@ -280,6 +280,105 @@ export function stripSpacesAroundPunctuation(text: string): string {
   return out.join('');
 }
 
+/**
+ * 中英文/数字之间的空格（P站模式专用，按《中文文案排版指北》与 pangu.js 的边界规则）
+ *
+ * 只在 CJK 与「半角侧」直接相邻处加一个半角空格：
+ * - CJK：汉字（含假名），不含全角标点（，。！？「」（）…）——全角标点旁不加空格
+ * - 半角侧：字母、数字、% ° ℃ ℉（% 与度数不加在数字与符号之间，只加在它和中文之间）
+ * 字母数字彼此相邻不动（10Gbps、3D、5G、MP3 保持原样），英文句子内部不动。
+ * 「第01章」这类章节编号里的数字不拆（章节标题要整块认）。
+ *
+ * 另一侧：论坛与普通模式不要这些装饰空格（`stripCjkAlnumSpaces` 清掉），
+ * 这样 论坛／普通 → P站 → 论坛／普通 转回去时不会把空格带出来。
+ */
+const SPACING_CJK_RANGES = '\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff';
+const SPACING_CJK_RE = new RegExp(`[${SPACING_CJK_RANGES}]`);
+const SPACING_ANS_RE = /[A-Za-z0-9%°℃℉]/;
+
+const isSpacingCjk = (ch: string | undefined): boolean =>
+  ch !== undefined && SPACING_CJK_RE.test(ch);
+const isSpacingAns = (ch: string | undefined): boolean =>
+  ch !== undefined && SPACING_ANS_RE.test(ch);
+const isSpacingBoundary = (a: string | undefined, b: string | undefined): boolean =>
+  (isSpacingCjk(a) && isSpacingAns(b)) || (isSpacingAns(a) && isSpacingCjk(b));
+
+const CHAPTER_NUM_RE = /[0-9０-９零〇一二三四五六七八九十百千两]/;
+const CHAPTER_UNIT_SET = new Set(Array.from('章节回部卷'));
+
+/** 给「第01章」「第十二回」这类编号里的字符编个号，同一个编号内的字符之间不加空格 */
+function chapterTokenIds(chars: string[]): Int32Array {
+  const ids = new Int32Array(chars.length);
+  let next = 0;
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] !== '第') continue;
+    let j = i + 1;
+    while (j < chars.length && CHAPTER_NUM_RE.test(chars[j])) j++;
+    if (j > i + 1 && j < chars.length && CHAPTER_UNIT_SET.has(chars[j])) {
+      next++;
+      for (let k = i; k <= j; k++) ids[k] = next;
+      i = j;
+    }
+  }
+  return ids;
+}
+
+/** P站模式出口：CJK 与半角字母、数字、%° 之间加一个半角空格（已有空格并成一个，可反复排） */
+export function applyCjkAlnumSpacing(text: string): string {
+  const chars = Array.from(text);
+  const tokens = chapterTokenIds(chars);
+  let out = '';
+  let lastIdx = -1;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (ch === ' ' || ch === '\t') {
+      let j = i;
+      while (j < chars.length && (chars[j] === ' ' || chars[j] === '\t')) j++;
+      const right = chars[j];
+      const sameToken =
+        lastIdx >= 0 && j < chars.length && tokens[lastIdx] !== 0 && tokens[lastIdx] === tokens[j];
+      if (lastIdx >= 0 && j < chars.length && !sameToken && isSpacingBoundary(chars[lastIdx], right)) {
+        if (!out.endsWith(' ')) out += ' ';
+      } else {
+        out += chars.slice(i, j).join('');
+      }
+      i = j - 1;
+      continue;
+    }
+    const sameToken = lastIdx >= 0 && tokens[lastIdx] !== 0 && tokens[lastIdx] === tokens[i];
+    if (!sameToken && lastIdx >= 0 && isSpacingBoundary(chars[lastIdx], ch) && !out.endsWith(' ')) {
+      out += ' ';
+    }
+    out += ch;
+    lastIdx = i;
+  }
+  return out;
+}
+
+/** 论坛／普通模式清洗：去掉 CJK 与半角字母、数字、%° 之间的空格（P站加的那种，别带出手稿） */
+export function stripCjkAlnumSpaces(text: string): string {
+  const chars = Array.from(text);
+  let out = '';
+  let lastIdx = -1;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (ch === ' ' || ch === '\t') {
+      let j = i;
+      while (j < chars.length && (chars[j] === ' ' || chars[j] === '\t')) j++;
+      if (lastIdx >= 0 && j < chars.length && isSpacingBoundary(chars[lastIdx], chars[j])) {
+        i = j - 1;
+        continue;
+      }
+      out += chars.slice(i, j).join('');
+      i = j - 1;
+      continue;
+    }
+    out += ch;
+    lastIdx = i;
+  }
+  return out;
+}
+
 /** 引号风格统一：corner = 「」『』，curly = “”‘’ */
 export function normalizeQuoteStyle(text: string, style: 'curly' | 'corner'): string {
   const dict =
@@ -575,5 +674,16 @@ export function centerLine(line: string, charsPerLine: number): string {
     return line;
   }
   const pad = '　'.repeat(Math.floor(diff / 4)) + (width % 4 === 0 ? ' ' : '');
+  return pad + line;
+}
+
+/** 居右：左侧补空白到整行宽（行尾不留空） */
+export function rightLine(line: string, charsPerLine: number): string {
+  const width = displayWidth(line);
+  const diff = 2 * charsPerLine - width;
+  if (diff <= 0) {
+    return line;
+  }
+  const pad = '　'.repeat(Math.floor(diff / 2)) + (diff % 2 === 1 ? ' ' : '');
   return pad + line;
 }

@@ -236,6 +236,37 @@ ${webviewHead(nonce)}
     border: 1px solid var(--vscode-panel-border); border-radius: 3px;
   }
   #result { background: var(--vscode-textCodeBlock-background); }
+  .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+  .align-bar { display: flex; align-items: center; gap: 4px; }
+  .align-label { font-size: 11px; color: var(--vscode-descriptionForeground); }
+  .align-bar .ts-drop-btn { min-width: 72px; padding: 1px 8px; font-size: 12px; line-height: 18px; }
+  .align-bar .ts-drop-list { min-width: 0; }
+  .editor {
+    flex: 1; min-height: 0; display: flex; overflow: hidden; border-radius: 3px;
+    border: 1px solid var(--vscode-panel-border); background: var(--vscode-editor-background);
+  }
+  .gutter {
+    flex: 0 0 auto; width: 54px; overflow: hidden; padding-top: 8px; user-select: none;
+    background: var(--vscode-textCodeBlock-background); border-right: 1px solid var(--vscode-panel-border);
+    font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; line-height: 21px;
+    color: var(--vscode-descriptionForeground);
+  }
+  .gutter-line {
+    height: 21px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px 0 6px; cursor: pointer;
+  }
+  .gutter-line:hover { background: var(--vscode-list-hoverBackground); }
+  .gutter-line.is-active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+  .gutter-num { opacity: .75; font-variant-numeric: tabular-nums; }
+  .gutter-badge {
+    display: inline-block; width: 15px; text-align: center; font-size: 10px; line-height: 14px;
+    color: var(--vscode-badge-foreground); background: transparent; border-radius: 2px;
+  }
+  .gutter-badge.is-set { background: var(--vscode-badge-background); }
+  .editor textarea {
+    flex: 1; min-width: 0; height: 100%; padding: 8px; border: 0; border-radius: 0; overflow: auto;
+    line-height: 21px; white-space: pre;
+  }
   .footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   #stats { color: var(--vscode-descriptionForeground); font-size: 12px; }
   .modes { gap: 14px; }
@@ -271,11 +302,22 @@ ${webviewHead(nonce)}
 
   <div class="panes">
     <div class="pane">
-      <h2>原文</h2>
-      <textarea id="source" spellcheck="false" placeholder="把稿子粘进来，或点右侧「读取当前文件」"></textarea>
+      <div class="pane-head">
+        <h2>原文</h2>
+        <div class="align-bar only-segment" id="align-bar">
+          <span class="align-label">对齐</span>
+          <span id="align-drop"></span>
+        </div>
+      </div>
+      <div class="editor">
+        <div class="gutter" id="source-gutter"></div>
+        <textarea id="source" wrap="off" spellcheck="false" placeholder="把稿子粘进来，或点右侧「读取当前文件」"></textarea>
+      </div>
     </div>
     <div class="pane">
-      <h2>排版</h2>
+      <div class="pane-head">
+        <h2>排版</h2>
+      </div>
       <textarea id="result" spellcheck="false" readonly></textarea>
     </div>
   </div>
